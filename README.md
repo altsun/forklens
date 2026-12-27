@@ -214,4 +214,11 @@ See the [roadmap](ROADMAP.md) for proposed milestones and acceptance criteria.
 Contributions are welcome! Read the [contributor guide](CONTRIBUTING.md)
 for local setup, small changes, verification and pull requests.
 
+## Contributors
+
+Thanks to the community contributors whose pull requests have been merged:
+
+- [@SaltGardenia](https://github.com/SaltGardenia) — offline CLI argument validation tests ([#20](https://github.com/altsun/forklens/pull/20)).
+- [@OmidYazdizadeh](https://github.com/OmidYazdizadeh) — local setup troubleshooting guide ([#21](https://github.com/altsun/forklens/pull/21)).
+
 Released under the [MIT License](LICENSE).
