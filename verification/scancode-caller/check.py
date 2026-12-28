@@ -8,13 +8,18 @@ import sys
 from pathlib import Path
 
 REPO = 'forklens'
-BASE = 'fff6d2f523fc1abc11ba4d690b9a5c6733629358'
+BASE = '76f1195cf0ae46f5828a67d283088ff9dd22463c'
 CENTRAL = 'scancode-license-receipt.yml'
-PIN = '8a64412ac41cac519ae7e539f43aa3b157868b11'
+PIN = 'bb830280b037faf31b94c54a2b8bad62ab4daed9'
+OLD_PIN = '8a64412ac41cac519ae7e539f43aa3b157868b11'
+CENTRAL_BLOB = 'dda5e133c03419843f7b747cc393c162d3d0e020'
 CALLER = ".github/workflows/scancode-license-inventory.yml"
 SELF = "verification/scancode-caller/check.py"
 RECEIPT = "verification/scancode-caller/README.md"
 EXPECTED_PATHS = {CALLER, SELF, RECEIPT}
+BASE_BLOBS = {CALLER: '3139cd057e57cf76399f7368e787ccb786456aa0',
+              SELF: '71302734a012b6bc895df2621eeef96d22b9aeef',
+              RECEIPT: '862b9236889b85acfadb794e408b29442494e1dc'}
 ROOT = Path(__file__).resolve().parents[2]
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
@@ -49,6 +54,35 @@ jobs:
 
 def accepted(data, paths):
     return paths == EXPECTED_PATHS and data == expected()
+
+def oid(raw):
+    return hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+
+def repin_preserved(previous, current, prior_receipt, new_receipt, previous_checker):
+    # Same caller bytes except one immutable SHA, exact prior evidence retained.
+    return (oid(previous) == BASE_BLOBS[CALLER]
+            and oid(prior_receipt) == BASE_BLOBS[RECEIPT]
+            and oid(previous_checker) == BASE_BLOBS[SELF]
+            and previous.count(OLD_PIN.encode()) == 1
+            and PIN.encode() not in previous
+            and previous.replace(OLD_PIN.encode(), PIN.encode(), 1) == current
+            and new_receipt.startswith(prior_receipt + b"\n")
+            and len(new_receipt) > len(prior_receipt) + 1)
+
+def preservation_controls(previous, current, prior_receipt, new_receipt, previous_checker):
+    alternatives = {
+        "stale-prior-pin": (previous, previous, prior_receipt, new_receipt, previous_checker),
+        "tampered-base-workflow": (previous + b"\n", current, prior_receipt, new_receipt, previous_checker),
+        "changed-caller-guard": (previous, current.replace(b"contents: read", b"contents: write"),
+                                 prior_receipt, new_receipt, previous_checker),
+        "tampered-old-receipt": (previous, current, prior_receipt + b"\n", new_receipt, previous_checker),
+        "lost-old-receipt": (previous, current, prior_receipt, b"replacement", previous_checker),
+        "missing-new-receipt": (previous, current, prior_receipt, prior_receipt, previous_checker),
+        "tampered-old-checker": (previous, current, prior_receipt, new_receipt, previous_checker+b"\n"),
+    }
+    require(all(not repin_preserved(*args) for args in alternatives.values()),
+            "preservation control failed")
+    return sorted(alternatives)
 
 def guard(world, mutant=None):
     event, ref, default, repo, owner, payload, private, fork = world
@@ -134,22 +168,33 @@ def main():
     if staged:
         require(git("rev-parse", "HEAD").decode().strip() == BASE, "staged base mismatch")
         diff = git("diff", "--cached", "--name-only", "-z", BASE)
-        obj = ":" + CALLER
+        prefix = ":"
     else:
         require(arg == "HEAD" or SHA.fullmatch(arg), "exact candidate required")
         require(git("rev-parse", arg + "^").decode().strip() == BASE, "candidate base mismatch")
         diff = git("diff", "--name-only", "-z", BASE, arg)
-        obj = arg + ":" + CALLER
+        prefix = arg + ":"
     paths = set(filter(None, diff.decode("utf-8").split("\0")))
-    # The three files are additions, not replacements of pre-existing paths.
-    for path in EXPECTED_PATHS:
-        require(not git("ls-tree", "-z", BASE, "--", path), "pre-existing proposal path")
-    data = git("show", obj)
+    # All three files already exist in the exact reviewed base, not new adoption.
+    for path, blob in BASE_BLOBS.items():
+        require(git("rev-parse", BASE + ":" + path).decode().strip() == blob,
+                "prior source identity mismatch")
+    previous = git("show", BASE + ":" + CALLER)
+    prior_receipt = git("show", BASE + ":" + RECEIPT)
+    previous_checker = git("show", BASE + ":" + SELF)
+    data = git("show", prefix + CALLER)
+    new_receipt = git("show", prefix + RECEIPT)
+    require(repin_preserved(previous, data, prior_receipt, new_receipt, previous_checker),
+            "repin or historical evidence preservation mismatch")
     require(accepted(data, paths), "exact caller bytes or changed paths mismatch")
     result = finite()
-    names = controls(data, paths)
+    names = controls(data, paths) + preservation_controls(
+        previous, data, prior_receipt, new_receipt, previous_checker)
     result.update({"status": "PASS", "repo": REPO, "base": BASE,
                    "central_file": CENTRAL, "central_pin": PIN,
+                   "prior_central_pin": OLD_PIN, "central_workflow_blob": CENTRAL_BLOB,
+                   "prior_caller_blob": BASE_BLOBS[CALLER],
+                   "prior_receipt_blob": BASE_BLOBS[RECEIPT], "historical_receipt_preserved": True,
                    "workflow_sha256": hashlib.sha256(data).hexdigest(),
                    "positive": 1, "negative": len(names), "negative_controls": names,
                    "changed_paths": sorted(paths),
