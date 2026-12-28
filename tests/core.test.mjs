@@ -142,3 +142,34 @@ test('comparison preserves provider totals and refuses contradictory first-page 
     {ahead_by:25,behind_by:0,status:'ahead',total_commits:25,commits:[...entries,{sha:'f'.repeat(40),commit:{message:'Beyond cap'}}]}
   ]) assert.throws(() => normalizeComparison(row),DataError);
 });
+
+test('local sort orders break ties by name and put unknown dates last', () => {
+  const early = '2026-01-01T00:00:00Z', late = '2026-01-02T00:00:00Z';
+  const rows = [
+    ['alpha', 2, 8, null, early],
+    ['bravo', 9, 3, early, null],
+    ['charlie', 2, 5, late, late],
+    ['delta', 9, 8, late, null],
+    ['echo', 5, 1, null, late]
+  ].map(([owner, stars, forks, pushed, updated], index) => normalizeRepository(fork(owner + '/widgets', {
+    id: index + 2, stargazers_count: stars, forks_count: forks,
+    pushed_at: pushed, updated_at: updated, archived: owner === 'bravo'
+  })));
+
+  const cases = [
+    ['stars', false, ['bravo', 'delta', 'echo', 'alpha', 'charlie']],
+    ['forks', false, ['alpha', 'delta', 'charlie', 'bravo', 'echo']],
+    ['pushed', false, ['charlie', 'delta', 'bravo', 'alpha', 'echo']],
+    ['updated', false, ['charlie', 'echo', 'alpha', 'bravo', 'delta']],
+    ['name', false, ['alpha', 'bravo', 'charlie', 'delta', 'echo']],
+    ['stars', true, ['delta', 'echo', 'alpha', 'charlie']]
+  ];
+  for (const input of [rows, [...rows].reverse(), [rows[3], rows[0], rows[4], rows[2], rows[1]]]) {
+    const before = structuredClone(input);
+    for (const [sort, hideArchived, expected] of cases) {
+      const result = filterForks(input, '', sort, hideArchived);
+      assert.deepEqual(result.map(row => row.ref.fullName), expected.map(owner => owner + '/widgets'), sort);
+      assert.deepEqual(input, before, sort + ' mutated input');
+    }
+  }
+});
