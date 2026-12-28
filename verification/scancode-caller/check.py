@@ -8,18 +8,18 @@ import sys
 from pathlib import Path
 
 REPO = 'forklens'
-BASE = '76f1195cf0ae46f5828a67d283088ff9dd22463c'
+BASE = '3455c8ea344660c5cb8fc8a4faf83eb3a0df52ef'
 CENTRAL = 'scancode-license-receipt.yml'
-PIN = 'bb830280b037faf31b94c54a2b8bad62ab4daed9'
-OLD_PIN = '8a64412ac41cac519ae7e539f43aa3b157868b11'
-CENTRAL_BLOB = 'dda5e133c03419843f7b747cc393c162d3d0e020'
+PIN = '1f0bf2fbaf1afc81efdcac07a7946a653db6eee8'
+OLD_PIN = 'bb830280b037faf31b94c54a2b8bad62ab4daed9'
+CENTRAL_BLOB = 'e6cd1f115231d3292b05fc287b1599a88ee58617'
 CALLER = ".github/workflows/scancode-license-inventory.yml"
 SELF = "verification/scancode-caller/check.py"
 RECEIPT = "verification/scancode-caller/README.md"
 EXPECTED_PATHS = {CALLER, SELF, RECEIPT}
-BASE_BLOBS = {CALLER: '3139cd057e57cf76399f7368e787ccb786456aa0',
-              SELF: '71302734a012b6bc895df2621eeef96d22b9aeef',
-              RECEIPT: '862b9236889b85acfadb794e408b29442494e1dc'}
+BASE_BLOBS = {CALLER: '646d3e85d4e26d852c3920a6cf32602b7427d38b',
+              SELF: '0b53ab9021ccf179200bf0f0c296a8d76a68829b',
+              RECEIPT: 'a4b986f211c2f5d4aca9da1d50afddcf5d40600b'}
 ROOT = Path(__file__).resolve().parents[2]
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 
