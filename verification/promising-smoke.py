@@ -133,6 +133,35 @@ def main():
             if args.screenshot_dir:
                 page.screenshot(path=str(args.screenshot_dir/"promising-desktop.png"),full_page=True)
             page.get_by_label("Search observed commit subjects").fill("")
+            reset_filters=page.get_by_role("button",name="Reset filters",exact=True)
+            metadata=page.locator("#filter")
+            subjects=page.locator("#commit-filter")
+            sort=page.locator("#sort")
+            archived=page.locator("#active-only")
+            stale=page.locator("#hide-stale")
+            metadata.fill("recent")
+            sort.select_option("name")
+            archived.check()
+            stale.check()
+            subjects.fill("FIX PARSER")
+            assert order()==["recent/widgets"]
+            for scenario in ("combined","empty","defaults"):
+                if scenario=="empty":
+                    metadata.fill("no-such-owner")
+                    expect(page.locator("#fork-empty")).to_be_visible()
+                reset_filters.press("Enter")
+                expect(reset_filters).to_be_focused()
+                expect(metadata).to_have_value("")
+                expect(subjects).to_have_value("")
+                expect(sort).to_have_value("promising")
+                expect(archived).not_to_be_checked()
+                expect(stale).not_to_be_checked()
+                assert order()==["recent/widgets","stale/widgets","unknown/widgets","future/widgets","archived/widgets"],order()
+                expect(page.locator("#compare-result")).to_be_visible()
+                expect(page.get_by_role("button",name="Compare recent/widgets")).to_have_attribute("aria-pressed","true")
+                expect(page.locator("#ahead")).to_have_text("25")
+                expect(page.locator("#observed-status")).to_contain_text("1 of 5 loaded forks compared · 19 available")
+                assert len(calls)==5,calls
             fault="rate"
             page.get_by_role("button",name="Compare recent/widgets").click()
             expect(page.locator("#compare-error")).to_contain_text("rate limit")

@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const els = Object.fromEntries([
   'repo-form','repository','search','example','share','share-output','share-url','share-status','search-status','search-error','workspace',
   'repo-link','repo-description','upstream-stars','upstream-forks','upstream-branch','loaded-count',
-  'filter','sort','active-only','hide-stale','commit-filter','observed-status','ranking-status','fork-status','fork-error','fork-list','fork-empty','load-more',
+  'filter','sort','active-only','hide-stale','commit-filter','reset-filters','observed-status','ranking-status','fork-status','fork-error','fork-list','fork-empty','load-more',
   'page-status','result-prev','result-next','result-status','network-search','network-stop','network-status','owner-lookup','owner-status','locator-link','compare-panel','compare-placeholder','compare-status','compare-error',
   'compare-result','compare-cancel','base-name','base-branch','head-name','head-branch','compare-state','ahead','behind',
   'compare-link','commits-count','commit-list','rate-status','base-kind','head-kind','base-ref','head-ref',
@@ -664,7 +664,21 @@ els.repository.addEventListener('input', clearShare);
 els.share.addEventListener('click', shareRepository);
 window.addEventListener('hashchange', prefillFragment);
 prefillFragment();
-els.filter.addEventListener('input',()=>{state.ownerStatus='';state.locatorRef=null;state.resultPage=0;renderForks();});
+function applyMetadataFilter() {
+  state.ownerStatus='';
+  state.locatorRef=null;
+  state.resultPage=0;
+  renderForks();
+}
+els.filter.addEventListener('input',applyMetadataFilter);
+els['reset-filters'].addEventListener('click',()=>{
+  els.filter.value='';
+  els['commit-filter'].value='';
+  els.sort.value='promising';
+  els['active-only'].checked=false;
+  els['hide-stale'].checked=false;
+  applyMetadataFilter();
+});
 els.sort.addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['active-only'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['hide-stale'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
