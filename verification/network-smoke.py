@@ -114,6 +114,40 @@ def main():
                     expect(page.locator("#compare-again")).to_be_disabled()
                     expect(page.locator('#fork-list [aria-pressed="true"]')).to_have_count(0)
                     assert len(calls)==n,calls[n:]
+            # On a middle page, keep the activated button focused. At either
+            # boundary a programmatic click (not a pointer click) must not
+            # steal focus from the filter.
+            total=401
+            reset();filt.fill("owner");search.click()
+            expect(page.locator("#loaded-count")).to_have_text("401 loaded")
+            expect(page.locator("#network-stop")).to_be_hidden()
+            n=len(calls)
+            for action,bounds,count,boundary in (
+                ("next","201–400",200,False),
+                ("next","401–401",1,True),
+                ("prev","201–400",200,False),
+                ("prev","1–200",200,True),
+            ):
+                button=page.locator("#result-"+action)
+                expect(button).to_be_visible()
+                if boundary:
+                    filt.focus();expect(filt).to_be_focused()
+                    button.evaluate("el => el.click()")
+                else:
+                    button.focus();button.press("Enter")
+                expect(page.locator("#result-status")).to_have_text(
+                    f"Results {bounds} of 401 matches (all retained metadata searched).")
+                expect(page.locator("#fork-list > li")).to_have_count(count)
+                if boundary:
+                    expect(button).to_be_hidden()
+                    expect(filt).to_be_focused()
+                else:
+                    expect(button).to_be_visible()
+                    expect(button).to_be_focused()
+                expect(filt).to_have_value("owner")
+                expect(page.locator("#compare-again")).to_be_disabled()
+                expect(page.locator('#fork-list [aria-pressed="true"]')).to_have_count(0)
+                assert len(calls)==n,calls[n:]
             mode="long";reset();filt.fill("needle");n=len(calls);search.click()
             expect(status).to_contain_text("Batch complete",timeout=15000)
             expect(search).to_be_enabled()
