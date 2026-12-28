@@ -28,6 +28,16 @@ def fork(full_name, ident, **extra):
     return value
 
 
+def assert_skip_link_visibility(page, visible):
+    box = page.locator(".skip-link").bounding_box()
+    assert box is not None, "Skip link must have a bounding box"
+    width, height = page.evaluate("() => [window.innerWidth, window.innerHeight]")
+    inside = (box["x"] >= 0 and box["y"] >= 0 and
+              box["x"] + box["width"] <= width and
+              box["y"] + box["height"] <= height)
+    assert inside is visible, ("Unexpected skip-link viewport bounds", box, width, height)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome", required=True, help="Existing Chrome executable; no browser download")
@@ -156,37 +166,44 @@ def main():
             expect(page.get_by_role("heading", name="Find the forks worth exploring.")).to_be_visible()
             expect(page.locator("#workspace")).to_be_hidden()
             skip_link = page.locator(".skip-link")
-            await skip_link.evaluate("(link) => link.setAttribute('href', '#missing')")
-            await page.keyboard.press("Tab")
+            expect(skip_link).not_to_be_focused()
+            assert_skip_link_visibility(page, False)
+            skip_link.evaluate("(link) => link.setAttribute('href', '#missing')")
+            page.keyboard.press("Tab")
             expect(skip_link).to_be_focused()
-            await page.keyboard.press("Enter")
+            assert_skip_link_visibility(page, True)
+            page.keyboard.press("Enter")
             expect(page.locator("#main")).not_to_be_focused()
-            await skip_link.evaluate("(link) => link.setAttribute('href', '#main')")
-            await page.keyboard.press("Enter")
+            skip_link.evaluate("(link) => link.setAttribute('href', '#main')")
+            page.keyboard.press("Enter")
             expect(page.locator("#main")).to_be_focused()
             expect(page.locator("#share-status")).to_be_empty()
-            await page.keyboard.press("Tab")
+            page.keyboard.press("Tab")
             expect(page.locator("#repository")).to_be_focused()
             calls_before_mobile_skip = len(calls)
-            mobile_skip_page = await context.new_page()
-            await mobile_skip_page.set_viewport_size({"width":390,"height":844})
-            await mobile_skip_page.goto(local + "/")
-            await mobile_skip_page.keyboard.press("Tab")
-            expect(mobile_skip_page.locator(".skip-link")).to_be_focused()
-            expect(mobile_skip_page.locator(".skip-link")).to_be_visible()
-            await mobile_skip_page.keyboard.press("Enter")
+            mobile_skip_page = context.new_page()
+            mobile_skip_page.set_viewport_size({"width":390,"height":844})
+            mobile_skip_page.goto(local + "/")
+            mobile_skip_link = mobile_skip_page.locator(".skip-link")
+            expect(mobile_skip_link).not_to_be_focused()
+            assert_skip_link_visibility(mobile_skip_page, False)
+            mobile_skip_page.keyboard.press("Tab")
+            expect(mobile_skip_link).to_be_focused()
+            assert_skip_link_visibility(mobile_skip_page, True)
+            expect(mobile_skip_link).to_be_visible()
+            mobile_skip_page.keyboard.press("Enter")
             expect(mobile_skip_page.locator("#main")).to_be_focused()
-            await mobile_skip_page.keyboard.press("Tab")
+            mobile_skip_page.keyboard.press("Tab")
             expect(mobile_skip_page.locator("#repository")).to_be_focused()
             assert mobile_skip_page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             assert len(calls) == calls_before_mobile_skip
-            await mobile_skip_page.close()
-            share_page = await context.new_page()
-            await share_page.goto(local + "/#repo=acme%2Fwidgets")
+            mobile_skip_page.close()
+            share_page = context.new_page()
+            share_page.goto(local + "/#repo=acme%2Fwidgets")
             expect(share_page.locator("#repository")).to_have_value("acme/widgets")
             expect(share_page.locator("#share-status")).to_contain_text("Repository prefilled from a share link")
             assert len(calls) == calls_before_mobile_skip
-            await share_page.close()
+            share_page.close()
             page.locator("#repository").fill("https://invalid.example/acme/widgets")
             page.locator("#search").click()
             expect(page.locator("#search-error")).to_be_visible()
@@ -213,6 +230,16 @@ def main():
             expect(page.locator("#commit-list svg")).to_have_count(0)
             expect(page.locator("#compare-link")).to_have_attribute(
                 "href","https://github.com/acme/widgets/compare/acme%3Arelease%2F2026...forker%3Atopic%2Fv2")
+            rows_before_main_skip = page.locator("#fork-list").inner_text()
+            selection_before_main_skip = page.locator("#head-name").inner_text()
+            calls_before_main_skip = len(calls)
+            skip_link.focus()
+            page.keyboard.press("Enter")
+            expect(page.locator("#main")).to_be_focused()
+            assert page.locator("#fork-list").inner_text() == rows_before_main_skip
+            expect(page.locator("#head-name")).to_have_text(selection_before_main_skip)
+            expect(page.locator("#compare-result")).to_be_visible()
+            assert len(calls) == calls_before_main_skip
             # Supplied parent name alone is not a proof of stable identity.
             # Both negative cases must stop before any comparison GET.
             compare_before = sum("/compare/" in path for path, _ in calls)
