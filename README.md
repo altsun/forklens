@@ -216,6 +216,8 @@ for local setup, small changes, verification and pull requests.
 
 ## Contributors
 
+[![Repository contributors](https://contrib.rocks/image?repo=altsun/forklens)](https://github.com/altsun/forklens/graphs/contributors)
+
 Thanks to the community contributors whose pull requests have been merged:
 
 - [@SaltGardenia](https://github.com/SaltGardenia) — offline CLI argument validation tests ([#20](https://github.com/altsun/forklens/pull/20)).
