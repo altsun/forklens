@@ -78,6 +78,12 @@ def main():
             expect(page.locator("#loaded-count")).to_have_text("100 loaded + 1 owner lookup")
             expect(page.locator("#owner-status")).to_contain_text("Verified direct fork")
             assert calls[n:]==[("/repos/target/widgets",0)]
+            page.get_by_role("button",name="Reset filters",exact=True).click()
+            expect(page.locator("#owner-status")).to_have_text("")
+            expect(page.locator("#locator-link")).to_be_hidden()
+            expect(page.locator("#loaded-count")).to_have_text("100 loaded + 1 owner lookup")
+            expect(page.get_by_role("link",name="target/widgets",exact=True)).to_be_visible()
+            assert len(calls)==n+1,calls[n:]
             filt.fill("wrong");expect(page.locator("#owner-status")).to_have_text("")
             owner.click();expect(page.locator("#owner-status")).to_contain_text("not a verified direct fork")
             expect(owner).to_be_enabled();expect(page.get_by_role("link",name="wrong/widgets",exact=True)).to_have_count(0)
@@ -114,6 +120,12 @@ def main():
                     expect(page.locator("#compare-again")).to_be_disabled()
                     expect(page.locator('#fork-list [aria-pressed="true"]')).to_have_count(0)
                     assert len(calls)==n,calls[n:]
+                page.locator("#result-next").click()
+                page.get_by_role("button",name="Reset filters",exact=True).press("Space")
+                expect(page.locator("#result-status")).to_have_text(
+                    f"Results 1–200 of {total} matches (all retained metadata searched).")
+                expect(filt).to_have_value("")
+                assert len(calls)==n,calls[n:]
             # On a middle page, keep the activated button focused. At either
             # boundary a programmatic click (not a pointer click) must not
             # steal focus from the filter.
