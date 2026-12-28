@@ -665,8 +665,14 @@ els.sort.addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['active-only'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['hide-stale'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['commit-filter'].addEventListener('input',()=>{state.resultPage=0;renderForks();});
-els['result-prev'].addEventListener('click',()=>{state.resultPage=Math.max(0,state.resultPage-1);renderForks();});
-els['result-next'].addEventListener('click',()=>{state.resultPage++;renderForks();});
+function changeResultPage(step, button, opposite) {
+  const focused = document.activeElement === button;
+  state.resultPage = Math.max(0, state.resultPage + step);
+  renderForks();
+  if (focused && button.hidden && !opposite.hidden) opposite.focus();
+}
+els['result-prev'].addEventListener('click', () => changeResultPage(-1, els['result-prev'], els['result-next']));
+els['result-next'].addEventListener('click', () => changeResultPage(1, els['result-next'], els['result-prev']));
 els['network-search'].addEventListener('click',searchNetwork);
 els['network-stop'].addEventListener('click',()=>{state.scan?.abort();renderForks();});
 els['owner-lookup'].addEventListener('click',findOwnerFork);
