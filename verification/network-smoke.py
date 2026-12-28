@@ -173,22 +173,41 @@ def main():
             expect(page.locator("#fork-error")).to_contain_text("timed out")
             expect(search).to_be_enabled()
             assert calls[n:]==[("/repos/acme/widgets/forks",2)],calls[n:]
-            mode="hold";reset();n=len(calls);search.click()
-            expect(page.locator("#network-stop")).to_be_visible()
-            for _ in range(50):
-                if len(held)>1:break
-                page.wait_for_timeout(50)
-            assert len(held)>1
-            page.locator("#network-stop").click();expect(status).to_contain_text("Search stopped")
-            expect(search).to_be_enabled();expect(page.locator("#loaded-count")).to_have_text("100 loaded")
-            assert calls[n:]==[("/repos/acme/widgets/forks",2)],calls[n:]
+            stop=page.locator("#network-stop")
+            for keyboard in (True,False):
+                reset();n=len(calls)
+                with page.expect_request(lambda r: r.method=="GET" and urlsplit(r.url).path=="/repos/acme/widgets/forks"):
+                    search.click()
+                expect(stop).to_be_visible()
+                stop.focus();expect(stop).to_be_focused()
+                if keyboard:
+                    stop.press("Enter")
+                else:
+                    # Programmatic stop after the user has moved focus elsewhere.
+                    filt.focus();expect(filt).to_be_focused()
+                    stop.evaluate("el => el.click()")
+                expect(status).to_have_text("Search stopped. Loaded results kept; continue explicitly.")
+                expect(stop).to_be_hidden()
+                expect(search).to_be_enabled()
+                expect(page.locator("#loaded-count")).to_have_text("100 loaded")
+                expect(coverage).to_contain_text("Page 1 complete; next page 2")
+                target=status if keyboard else filt
+                expect(target).to_be_visible()
+                expect(target).to_be_enabled()
+                expect(target).to_be_focused()
+                if keyboard:
+                    expect(status).to_be_in_viewport()
+                    assert status.evaluate("el => el.matches(':focus-visible')")
+                assert calls[n:]==[("/repos/acme/widgets/forks",2)],calls[n:]
             mode="short";search.click();expect(status).to_contain_text("API pages exhausted")
             expect(page.locator("#loaded-count")).to_have_text("101 loaded")
+            assert calls[n:]==[("/repos/acme/widgets/forks",2)]*2,calls[n:]
+            held_before=len(held)
             mode="hold";reset();search.click()
             for _ in range(50):
-                if len(held)>2:break
+                if len(held)>held_before:break
                 page.wait_for_timeout(50)
-            assert len(held)>2
+            assert len(held)>held_before
             page.locator("#repository").fill("acme/second");explore.click()
             expect(page.locator("#repo-link")).to_have_text("acme/second")
             expect(page.locator("#loaded-count")).to_have_text("0 loaded")

@@ -203,10 +203,14 @@ function renderForks() {
   els['load-more'].hidden = state.nextPage === null;
   els['load-more'].disabled = state.loading;
   els['network-search'].disabled = state.loading || state.compareLoading || state.nextPage === null || state.identityBlocked;
+  const stopFocused = document.activeElement === els['network-stop'];
   els['network-stop'].hidden = !state.scan;
   els['network-stop'].disabled = !state.scan || state.scan.signal.aborted;
   els['owner-lookup'].disabled = state.loading || state.compareLoading || state.identityBlocked;
   text(els['network-status'],state.networkStatus);
+  if (stopFocused && els['network-stop'].disabled && state.networkStatus) {
+    els['network-status'].focus();
+  }
   text(els['owner-status'],state.ownerStatus);
   els['locator-link'].hidden=!state.locatorRef||state.identityBlocked;
   if(state.locatorRef&&!state.identityBlocked)els['locator-link'].href=repositoryUrl(state.locatorRef);
