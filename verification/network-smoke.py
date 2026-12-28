@@ -53,6 +53,8 @@ def main():
                     respond(route,[fork("later/widgets",8888)],rate="0" if mode=="rate" else "42");return
                 if page_no==3 and mode=="rate":raise AssertionError("known zero rate triggered another GET")
                 rows=[fork("owner"+str(page_no)+"-"+str(i)+"/widgets",page_no*100+i+10) for i in range(100)]
+                if mode=="pagination":
+                    rows=rows[:max(0,total-(page_no-1)*100)]
                 respond(route,rows,rate="0" if mode=="zero" and page_no==2 else "42")
             else:unexpected.append(request.url);route.abort()
         with sync_playwright() as p:
@@ -86,6 +88,66 @@ def main():
             expect(status).to_contain_text("API pages exhausted")
             expect(coverage).to_contain_text("prevent a complete census")
             assert calls[n:]==[("/repos/acme/widgets/forks",2)],calls[n:]
+            # Last pages with one result and with a full 200 results.
+            mode="pagination"
+            for total in (201,400):
+                reset();filt.fill("owner");search.click()
+                expect(page.locator("#loaded-count")).to_have_text(f"{total} loaded")
+                expect(page.locator("#network-stop")).to_be_hidden()
+                n=len(calls)
+                for action,destination,bounds,count in (
+                    ("next","prev",f"201–{total}",total-200),
+                    ("prev","next","1–200",200),
+                ):
+                    button=page.locator("#result-"+action)
+                    button.focus();button.press("Enter")
+                    expect(page.locator("#result-status")).to_have_text(
+                        f"Results {bounds} of {total} matches (all retained metadata searched).")
+                    expect(page.locator("#fork-list > li")).to_have_count(count)
+                    expect(button).to_be_hidden()
+                    target=page.locator("#result-"+destination)
+                    expect(target).to_be_visible()
+                    expect(target).to_be_focused()
+                    assert target.evaluate("""el => el.matches(':focus-visible') &&
+                        getComputedStyle(el).outlineStyle !== 'none' && parseFloat(getComputedStyle(el).outlineWidth)>0""")
+                    expect(filt).to_have_value("owner")
+                    expect(page.locator("#compare-again")).to_be_disabled()
+                    expect(page.locator('#fork-list [aria-pressed="true"]')).to_have_count(0)
+                    assert len(calls)==n,calls[n:]
+            # On a middle page, keep the activated button focused. At either
+            # boundary a programmatic click (not a pointer click) must not
+            # steal focus from the filter.
+            total=401
+            reset();filt.fill("owner");search.click()
+            expect(page.locator("#loaded-count")).to_have_text("401 loaded")
+            expect(page.locator("#network-stop")).to_be_hidden()
+            n=len(calls)
+            for action,bounds,count,boundary in (
+                ("next","201–400",200,False),
+                ("next","401–401",1,True),
+                ("prev","201–400",200,False),
+                ("prev","1–200",200,True),
+            ):
+                button=page.locator("#result-"+action)
+                expect(button).to_be_visible()
+                if boundary:
+                    filt.focus();expect(filt).to_be_focused()
+                    button.evaluate("el => el.click()")
+                else:
+                    button.focus();button.press("Enter")
+                expect(page.locator("#result-status")).to_have_text(
+                    f"Results {bounds} of 401 matches (all retained metadata searched).")
+                expect(page.locator("#fork-list > li")).to_have_count(count)
+                if boundary:
+                    expect(button).to_be_hidden()
+                    expect(filt).to_be_focused()
+                else:
+                    expect(button).to_be_visible()
+                    expect(button).to_be_focused()
+                expect(filt).to_have_value("owner")
+                expect(page.locator("#compare-again")).to_be_disabled()
+                expect(page.locator('#fork-list [aria-pressed="true"]')).to_have_count(0)
+                assert len(calls)==n,calls[n:]
             mode="long";reset();filt.fill("needle");n=len(calls);search.click()
             expect(status).to_contain_text("Batch complete",timeout=15000)
             expect(search).to_be_enabled()
