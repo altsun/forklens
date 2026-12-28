@@ -24,6 +24,40 @@ The local server only listens on loopback and serves a literal static asset
 allowlist. Stop it with Ctrl+C. Use npm start -- --port 4174 for a different
 local port.
 
+### Local setup troubleshooting
+
+Check the installed Node.js version before starting ForkLens:
+
+    node --version
+
+Node.js 22 or later is required. No dependency installation is needed.
+
+From the repository root, start the local server:
+
+    npm start
+
+| Symptom | Resolution |
+| --- | --- |
+| Node.js is missing or older than version 22 | Install or switch to Node.js 22 or later. |
+| `Local server failed: EADDRINUSE` | Choose another available local port. |
+| Browser cannot reach the server | Confirm the process is running and open the exact loopback URL printed in the terminal. |
+| HTTP 404 | Open the root URL; the server only serves explicitly allowed static assets. |
+
+If port 4173 is occupied, try another available port:
+
+    npm start -- --port 4174
+
+Open http://127.0.0.1:4174/ and stop the server with Ctrl+C in the terminal where it is running.
+
+Run the standard offline checks from the repository root:
+
+    npm test
+    npm run verify
+
+Use synthetic fixtures rather than live GitHub requests. See the
+[contributor guide](CONTRIBUTING.md) and
+[verification instructions](verification/README.md) for details.
+
 ## Offline Pages bundle (0.2 preparation)
 
 To prepare the exact five static assets for local review, provide a new
@@ -179,5 +213,14 @@ See the [roadmap](ROADMAP.md) for proposed milestones and acceptance criteria.
 
 Contributions are welcome! Read the [contributor guide](CONTRIBUTING.md)
 for local setup, small changes, verification and pull requests.
+
+## Contributors
+
+[![Repository contributors](https://contrib.rocks/image?repo=altsun/forklens)](https://github.com/altsun/forklens/graphs/contributors)
+
+Thanks to the community contributors whose pull requests have been merged:
+
+- [@SaltGardenia](https://github.com/SaltGardenia) — offline CLI argument validation tests ([#20](https://github.com/altsun/forklens/pull/20)).
+- [@OmidYazdizadeh](https://github.com/OmidYazdizadeh) — local setup troubleshooting guide ([#21](https://github.com/altsun/forklens/pull/21)).
 
 Released under the [MIT License](LICENSE).

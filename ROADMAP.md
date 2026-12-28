@@ -91,21 +91,44 @@ check or permission to perform Git actions. Neither checkout nor telemetry is
 required for this read-only goal. Actual repository integration, installation,
 real provider acceptance and current live functional API smoke remain NOT RUN.
 
+### Contributor acceptance follow-ups (shipped)
+
+Issue [#13](https://github.com/altsun/forklens/issues/13) closed through
+[#20](https://github.com/altsun/forklens/pull/20), merged as
+[f2f3773](https://github.com/altsun/forklens/commit/f2f37737ce904c300ca43c06cb8fb9064ebefff4).
+The [offline CLI tests](tests/cli.test.mjs) execute the reviewed local serve
+entrypoint with seven malformed argument cases and three well-formed
+out-of-range ports. They require exit 1, exact diagnostics and no stdout;
+no listener is started in these refusal witnesses. [PR CI 52163653759](https://github.com/altsun/forklens/actions/runs/52163653759)
+passed. This is a parser-boundary test, not a real network or hosted claim.
+Issue [#14](https://github.com/altsun/forklens/issues/14) closed through
+[#21](https://github.com/altsun/forklens/pull/21), merged as
+[298728f](https://github.com/altsun/forklens/commit/298728f23f65b27bdaffbcb9929eb5d707694a69).
+The [local setup troubleshooting guide](README.md#local-setup-troubleshooting)
+covers Node version, loopback, alternate port, stopping and test/verify.
+[PR CI 52163865152](https://github.com/altsun/forklens/actions/runs/52163865152)
+passed; the [onboarding baseline](CONTRIBUTING.md) and
+[scope receipt](verification/CONTRIBUTION-ONBOARDING.md) remain.
+These are test/documentation improvements, not a new Pages publication.
+
 ## Next priorities
 
-### P4 - Focused accessibility and contributor acceptance
+### P4 - Focused accessibility and local interaction
 
 - [#18](https://github.com/altsun/forklens/issues/18): add native synthetic
   selection-state regression across multiple fork selections, filter/list rebuild
   and focus retention; exactly the selected visible row is pressed. Use keyboard
-  controls and report the DOM scope, not a screen-reader conformance claim.
-- [#13](https://github.com/altsun/forklens/issues/13): deterministic local server
-  port-validation CLI tests, negative cases and a valid boundary witness with
-  no public interface, external request or leaked process.
-- [#14](https://github.com/altsun/forklens/issues/14): contributor setup and
-  troubleshooting checked against current scripts (Node version, loopback,
-  alternate port, stop/test/verify). [Onboarding baseline](CONTRIBUTING.md)
-  and [scope receipt](verification/CONTRIBUTION-ONBOARDING.md).
+  controls and report DOM scope, not a screen-reader conformance claim.
+- [#22](https://github.com/altsun/forklens/issues/22): provide a keyboard-accessible
+  reset for both text filters, both checkboxes, default Promising signals sort
+  and first local result page, while preserving loaded metadata, selection,
+  observed commits, cursor and source identity. Clear obsolete owner lookup
+  display. Native synthetic checks cover combined/no-match/default filter
+  states, expected row order, zero added requests and a left-active negative.
+- [#24](https://github.com/altsun/forklens/issues/24): add a first-Tab skip link
+  to main content, visible on focus, with meaningful Enter/next-Tab behavior on
+  desktop and narrow viewport. Preserve share-fragment and loaded state;
+  negative control for wrong/missing target; no API request or other action.
 
 Acceptance: actual local/native fixtures and independent expected outcomes,
 negative/non-vacuity controls for behavior changes; no permission expansion,
@@ -151,11 +174,11 @@ See [project rules](AGENTS.md) and [current limitations](README.md#boundaries-an
 
 Previous roadmap receipts remain in Git history. This update changes only
 ROADMAP.md against exact reviewed base
-`6fcc1ca3ca9dbdf9a1bbcb541b39320db49eef45`. Every other tracked path retains
+`fbc1e2a1681bc1d473f41143f3f4f141d39a067c`. Every other tracked path retains
 its exact blob and mode. Recheck the revision using:
 
-    git diff --name-status 6fcc1ca3ca9dbdf9a1bbcb541b39320db49eef45 HEAD
-    git diff --exit-code 6fcc1ca3ca9dbdf9a1bbcb541b39320db49eef45 HEAD -- . ':(exclude)ROADMAP.md'
+    git diff --name-status fbc1e2a1681bc1d473f41143f3f4f141d39a067c HEAD
+    git diff --exit-code fbc1e2a1681bc1d473f41143f3f4f141d39a067c HEAD -- . ':(exclude)ROADMAP.md'
 
 Only ROADMAP.md may appear in the first command; the second must exit zero.
 Check local document links and run the existing tests/verifier. This is
