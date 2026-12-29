@@ -222,5 +222,6 @@ Thanks to the community contributors whose pull requests have been merged:
 
 - [@SaltGardenia](https://github.com/SaltGardenia) — offline CLI argument validation tests ([#20](https://github.com/altsun/forklens/pull/20)).
 - [@OmidYazdizadeh](https://github.com/OmidYazdizadeh) — local setup troubleshooting guide ([#21](https://github.com/altsun/forklens/pull/21)).
+- [@hdphuc201](https://github.com/hdphuc201) - keyboard focus at pagination and search boundaries ([#30](https://github.com/altsun/forklens/pull/30), [#31](https://github.com/altsun/forklens/pull/31)), fork ordering tests ([#33](https://github.com/altsun/forklens/pull/33)), and local filter reset ([#34](https://github.com/altsun/forklens/pull/34)).
 
 Released under the [MIT License](LICENSE).
