@@ -40,7 +40,7 @@ function differences(subject){
     }
     const expected=base&&encoded?base+'#repo='+encoded:null;
     if(got!==expected)misses++;
-    if(got&&subject.repositoryFromFragment(new URL(got).hash)?.fullName!==encoded.replace('%2F','/'))misses++;
+    if(got&&subject.repositoryFromFragment(new URL(got).hash)?.fullName!==encoded.replaceAll('%2F','/'))misses++;
   }
   return {misses,accepted};
 }
