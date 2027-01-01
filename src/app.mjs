@@ -1,5 +1,6 @@
 import { parseRepository, repositoryUrl, compareWebUrl, commitWebUrl, mergeForks,
   createForkProjection, activitySignal, comparisonObservation, observedComparison, RECENT_DAYS,
+  revivalUpstream, revivalObservation, revivalEvidence, UPSTREAM_STALE_DAYS,
   isCurrent, MAX_PAGES, PAGE_SIZE, NETWORK_BATCH_PAGES, networkDecision, classifyForkLocator, sameForkIdentity, forkIdentityConflict, repositoryFromFragment, repositoryShareUrl, refChoice, pinnedWebUrl, comparisonExport, MAX_COMPARE_PAGES, DataError, auditHandoffEligible, buildAuditHandoff } from './core.mjs';
 import { createGitHubClient, LineageConflictError, rateDecision } from './github.mjs';
 
@@ -23,7 +24,7 @@ const dates = new Intl.DateTimeFormat('en', { dateStyle:'medium', timeZone:'UTC'
 const state = {
   generation: 0, compareGeneration: 0, listController: null, compareController: null,
   upstream: null, rows: [], nextPage: null, capped: false, skipped: 0,
-  duplicates: 0, page: 0, loading: false, selected: null, observedAt: null, observations: new Map(),
+  duplicates: 0, page: 0, loading: false, selected: null, observedAt: null, observations: new Map(), revivalReceipts: new Map(),
   comparison: null, compareLoading: false, scan: null, targeted: [], networkStatus: "", ownerStatus: "", locatorRef: null, resultPage: 0, identityBlocked: false
 };
 
@@ -142,7 +143,7 @@ function renderForks() {
   const focused = document.activeElement;
   const focusKey = focused instanceof HTMLElement ? focused.dataset.forkKey : null;
   const {available,rows,summary}=projectForks(state.rows,state.targeted,els.filter.value,els.sort.value,
-    els['active-only'].checked,els['hide-stale'].checked,state.observedAt,state.observations,els['commit-filter'].value);
+    els['active-only'].checked,els['hide-stale'].checked,state.observedAt,state.observations,els['commit-filter'].value,state.upstream,state.revivalReceipts,state.identityBlocked);
   const lastPage=Math.max(0,Math.ceil(rows.length/RESULT_PAGE_SIZE)-1);
   state.resultPage=Math.min(state.resultPage,lastPage);
   const first=state.resultPage*RESULT_PAGE_SIZE;
@@ -153,7 +154,12 @@ function renderForks() {
 
   text(els['observed-status'], summary.compared + ' of ' + available.length + (state.targeted.length?' listed forks compared':' loaded forks compared') + ' · ' +
     summary.subjects + ' available observed first-page subjects · first 20 / 300 chars each max; no uninspected history searched.');
-  text(els['ranking-status'], els.sort.value === 'promising' ?
+  const revival=els.sort.value==='revival';
+  const upstreamSignal=revivalUpstream(state.upstream,state.observedAt);
+  text(els['ranking-status'], revival ?
+    'Revival Finder · upstream: '+({archived:'archived',stale:'stale push',active:'active push',unknown:'push unknown'}[upstreamSignal])+
+    '. Candidates: archived or over '+UPSTREAM_STALE_DAYS+' days without a known push upstream; non-archived forks pushed within '+RECENT_DAYS+
+    ' days. Recent observed unique commits first, then latest push and name; no star minimum. Compare explicitly for evidence, not proof of maintenance.' : els.sort.value === 'promising' ?
     'Rank: recent, stale, unknown, archived; then most stars, then name. Recent = pushed within ' + RECENT_DAYS + ' days at exploration.' :
     'Rank: selected field; ties by name. Activity uses ' + RECENT_DAYS + ' days at exploration. Unknown is not stale.');
   els['fork-list'].setAttribute('aria-busy', String(state.loading));
@@ -180,6 +186,16 @@ function renderForks() {
     meta.append(element('span', observed ?
       'Observed +' + numbers.format(observed.ahead) + ' / −' + numbers.format(observed.behind) + ' · ' +
       observed.baseBranch + ' → ' + observed.headBranch + ' · ' + new Date(observed.at).toISOString().slice(0,16).replace('T',' ') + ' UTC' : 'Not compared', 'observation'));
+    if(revival){
+      const receipt=revivalEvidence(state.upstream,row,state.observedAt,state.revivalReceipts);
+      const reason='Candidate: upstream '+(upstreamSignal==='archived'?'archived':'stale push')+' · recent fork push (not maintenance). ';
+      const evidence=receipt ?
+        (receipt.recent?'Recent unique commit observed; continuation signal only. ':receipt.ahead===0?'No unique commits in observed comparison. ':'No recent unique commit observed; continuation not confirmed. ')+
+        'Latest observed author date: '+(receipt.latest===null?'unknown':new Date(receipt.latest).toISOString())+
+        ' · '+receipt.loaded+' of '+receipt.ahead+' ahead commits in first page · '+(receipt.partial?'partial/unknown dates':'all reported dates observed')+
+        ' · compared '+new Date(receipt.at).toISOString() : 'Continuation not confirmed. Compare default branches explicitly.';
+      content.append(element('p',reason+evidence,'muted compact'));
+    }
     content.append(meta);
     const button = element('button', 'Compare', 'secondary compare-button');
     button.type = 'button';
@@ -197,7 +213,7 @@ function renderForks() {
     replacement?.focus({ preventScroll:true });
   }
   els['fork-empty'].hidden = rows.length > 0 || state.loading;
-  text(els['fork-empty'], available.length ? (els['commit-filter'].value.trim() ?
+  text(els['fork-empty'], revival && !['archived','stale'].includes(upstreamSignal) ? 'Revival Finder needs an archived upstream or a known push older than '+UPSTREAM_STALE_DAYS+' days. Unknown/future is not stale.' : available.length ? (els['commit-filter'].value.trim() ?
     'No observed commit subjects match these filters. Uncompared or unreturned history was not searched.' :
     (state.nextPage !== null || state.capped ? 'No matches in the loaded pages. Search more of network or find an exact owner.' : 'No listed forks match these filters.')) : 'No public forks appear in the loaded pages.');
   els['load-more'].hidden = state.nextPage === null;
@@ -236,7 +252,7 @@ function blockIdentity(){
   // Retain previously observed metadata as non-actionable evidence; never
   // substitute a new identity for a selected fork or an already bound result.
   state.identityBlocked=true;state.nextPage=null;state.capped=false;
-  state.observations=new Map();resetCompare();
+  state.observations=new Map();state.revivalReceipts=new Map();resetCompare();
   state.networkStatus='Repository identity changed. Coverage is partial; explore again before comparing or searching.';
   state.ownerStatus='';state.locatorRef=null;
   setError(els['fork-error'],state.networkStatus);
@@ -369,7 +385,7 @@ function resetExploration() {
   state.page = 0;
   state.loading = false;
   state.observedAt = Date.now();
-  state.observations=new Map();
+  state.observations=new Map();state.revivalReceipts=new Map();
   els['commit-filter'].value = '';
   els.workspace.hidden = true;
   els.search.disabled = false;
@@ -438,6 +454,7 @@ async function selectFork(row) {
   setError(els['compare-page-error']);
   // A newly requested comparison supersedes the old observation, even on failure.
   state.observations=new Map(state.observations);state.observations.delete(row.id);
+    state.revivalReceipts=new Map(state.revivalReceipts);state.revivalReceipts.delete(row.id);
   renderForks();
   els['compare-placeholder'].hidden = true;
   els['compare-result'].hidden = true;
@@ -463,6 +480,8 @@ async function selectFork(row) {
     const observation = comparisonObservation(result.upstream, result.fork, result.comparison, result.observedAt,result.refs);
     state.upstream = result.upstream;
     state.observations=new Map(state.observations);state.observations.set(row.id, observation);
+    const revivalReceipt=revivalObservation(result);
+    if(revivalReceipt){state.revivalReceipts=new Map(state.revivalReceipts);state.revivalReceipts.set(row.id,revivalReceipt);}
     state.comparison = result;
     renderRepo();
     renderComparison(result);

@@ -225,3 +225,23 @@ Thanks to the community contributors whose pull requests have been merged:
 - [@hdphuc201](https://github.com/hdphuc201) - keyboard focus at pagination and search boundaries ([#30](https://github.com/altsun/forklens/pull/30), [#31](https://github.com/altsun/forklens/pull/31)), fork ordering tests ([#33](https://github.com/altsun/forklens/pull/33)), and local filter reset ([#34](https://github.com/altsun/forklens/pull/34)).
 
 Released under the [MIT License](LICENSE).
+
+### Revival Finder
+
+Explore a public upstream repository and choose **Revival Finder** under
+**Sort by**. This shortlist retains non-archived forks with a known push
+within 90 days of exploration, only when the upstream is archived or has
+a known push more than 180 days old. An unknown or future timestamp does not
+mean stale. Zero-star forks qualify; popularity is not used to rank candidates.
+
+Use **Compare** explicitly to inspect verified default branches. A recent
+author date on a returned unique ahead commit is a continuation *signal*,
+not proof of maintenance. The list reports the latest valid author date
+observed in the first comparison page (at most 20 commits), ahead/behind
+counts, observation time and partial or unknown dates. A synchronized fork,
+an old commit, a missing date, a failed comparison or arbitrary custom refs
+does not establish recent continuation. The existing pinned comparison can
+inspect additional pages manually; the shortlist intentionally uses the first
+page only. No automatic compare, release lookup, retry, external publication
+or global repository search is added. Existing pagination and rate limits apply.
+See [bounded verification](verification/REVIVAL-FINDER.md).

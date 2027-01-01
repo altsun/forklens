@@ -477,6 +477,65 @@ export function promisingForks(rows, query, sort, hideArchived, hideStale, now, 
     b.stars - a.stars || nameCollator.compare(a.ref.fullName,b.ref.fullName));
 }
 
+// Revival is a shortlist, not proof that a project is maintained. It uses
+// only retained public metadata and an explicitly requested, verified compare.
+export const UPSTREAM_STALE_DAYS = 180;
+export function revivalUpstream(upstream, now) {
+  if (!upstream || !Number.isFinite(now)) return 'unknown';
+  if (upstream.archived === true) return 'archived';
+  const upstreamPush = timestamp(upstream.pushedAt);
+  if (upstreamPush === null || upstreamPush > now) return 'unknown';
+  return now - upstreamPush > UPSTREAM_STALE_DAYS * DAY_MS ? 'stale' : 'active';
+}
+function candidate(upstream,row,now) {
+  return ['archived','stale'].includes(revivalUpstream(upstream,now)) &&
+    row.isFork === true && row.archived === false && row.id !== upstream.id &&
+    !sameRepository(row.ref,upstream.ref) &&
+    (row.parent === null || directFork(upstream,row)) && pushSignal(row,now)==='recent';
+}
+// The client has already validated public identity, lineage, counts and refs.
+// Only the default-branch comparison qualifies; custom refs stay ordinary
+// comparisons. Keep the original export/subject-search receipt unchanged.
+export function revivalObservation(result) {
+  const {upstream,fork,comparison,observedAt:at,refs}=result;
+  if (!directFork(upstream,fork) || !Number.isFinite(at) || !candidate(upstream,fork,at) ||
+      (refs && (refs.base.kind!=='default'||refs.head.kind!=='default'||
+        refs.base.name!==upstream.defaultBranch||refs.head.name!==fork.defaultBranch)) ||
+      !natural(comparison.ahead)||!natural(comparison.behind)||
+      comparison.totalCommits!==comparison.ahead||!Array.isArray(comparison.commits)||
+      comparison.commits.length>COMMIT_PAGE_SIZE||comparison.commits.length>comparison.ahead) return null;
+  const seen=new Set();
+  let latest=null, unknown=0;
+  for (const commit of comparison.commits) {
+    if(typeof commit.sha!=='string'||! /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(commit.sha)||seen.has(commit.sha.toLowerCase()))return null;
+    seen.add(commit.sha.toLowerCase());
+    const date=timestamp(commit.date);
+    if(date===null||date>at){unknown++;continue;}
+    if(latest===null||date>latest)latest=date;
+  }
+  return Object.freeze({upstreamId:upstream.id,upstreamName:upstream.ref.fullName,baseBranch:upstream.defaultBranch,
+    forkId:fork.id,forkName:fork.ref.fullName,headBranch:fork.defaultBranch,at,
+    ahead:comparison.ahead,behind:comparison.behind,loaded:comparison.commits.length,unknown,
+    partial:comparison.commits.length!==comparison.ahead||unknown>0,latest});
+}
+export function revivalEvidence(upstream,row,now,observations) {
+  const o=observations.get(row.id);
+  if(!candidate(upstream,row,now)||!o||!Number.isFinite(o.at)||o.at<now||
+     o.upstreamId!==upstream.id||o.upstreamName.toLowerCase()!==upstream.ref.fullName.toLowerCase()||
+     o.baseBranch!==upstream.defaultBranch||o.forkId!==row.id||
+     o.forkName.toLowerCase()!==row.ref.fullName.toLowerCase()||o.headBranch!==row.defaultBranch)return null;
+  const recent=o.ahead>0&&o.latest!==null&&o.latest<=o.at&&o.at-o.latest<=RECENT_DAYS*DAY_MS;
+  return {...o,recent};
+}
+export function revivalForks(upstream,rows,query,hideArchived,hideStale,now,observations,commitQuery,receipts,blocked=false) {
+  if(blocked||!['archived','stale'].includes(revivalUpstream(upstream,now)))return [];
+  const visible=promisingForks(rows,query,'pushed',hideArchived,hideStale,now,observations,commitQuery)
+    .filter(row=>candidate(upstream,row,now));
+  const evidence=new Map(visible.map(row=>[row,revivalEvidence(upstream,row,now,receipts)]));
+  return visible.sort((a,b)=>Number(Boolean(evidence.get(b)?.recent))-Number(Boolean(evidence.get(a)?.recent))||
+    timestamp(b.pushedAt)-timestamp(a.pushedAt)||nameCollator.compare(a.ref.fullName,b.ref.fullName));
+}
+
 export function observationSummary(rows, observations) {
   let compared=0,subjects=0;
   for(const row of rows){
@@ -491,9 +550,9 @@ export function createForkProjection(){
   let previous=null,result=null;
   return (...args)=>{
     if(previous&&args.length===previous.length&&args.every((value,i)=>value===previous[i]))return result;
-    const [rows,targeted,query,sort,hideArchived,hideStale,now,observations,commitQuery]=args;
+    const [rows,targeted,query,sort,hideArchived,hideStale,now,observations,commitQuery,upstream,receipts,blocked]=args;
     const available=targeted.length?mergeForks(rows,targeted).rows:rows;
-    result={available,rows:promisingForks(available,query,sort,hideArchived,hideStale,now,observations,commitQuery),
+    result={available,rows:sort==='revival'?revivalForks(upstream,available,query,hideArchived,hideStale,now,observations,commitQuery,receipts,blocked):promisingForks(available,query,sort,hideArchived,hideStale,now,observations,commitQuery),
       summary:observationSummary(available,observations)};
     previous=args;
     return result;
