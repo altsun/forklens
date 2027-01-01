@@ -231,7 +231,8 @@ Released under the [MIT License](LICENSE).
 Explore a public upstream repository and choose **Revival Finder** under
 **Sort by**. This shortlist retains non-archived forks with a known push
 within 90 days of exploration, only when the upstream is archived or has
-a known push more than 180 days old. An unknown or future timestamp does not
+a known push older than the selected upstream inactivity period (30 days
+by default; 60, 90, 180 or 365 days also available). An unknown or future timestamp does not
 mean stale. Zero-star forks qualify; popularity is not used to rank candidates.
 
 Use **Compare** explicitly to inspect verified default branches. A recent
@@ -244,4 +245,5 @@ does not establish recent continuation. The existing pinned comparison can
 inspect additional pages manually; the shortlist intentionally uses the first
 page only. No automatic compare, release lookup, retry, external publication
 or global repository search is added. Existing pagination and rate limits apply.
-See [bounded verification](verification/REVIVAL-FINDER.md).
+See [threshold verification](verification/REVIVAL-THRESHOLD.md) and the
+[original bounded verification](verification/REVIVAL-FINDER.md).

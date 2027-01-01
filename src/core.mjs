@@ -479,26 +479,32 @@ export function promisingForks(rows, query, sort, hideArchived, hideStale, now, 
 
 // Revival is a shortlist, not proof that a project is maintained. It uses
 // only retained public metadata and an explicitly requested, verified compare.
-export const UPSTREAM_STALE_DAYS = 180;
-export function revivalUpstream(upstream, now) {
-  if (!upstream || !Number.isFinite(now)) return 'unknown';
+export const UPSTREAM_STALE_DAYS = 30;
+export const UPSTREAM_STALE_OPTIONS = Object.freeze([30,60,90,180,365]);
+// Require an exact allowed numeric value; malformed controls never widen scope.
+export function revivalUpstream(upstream, now, staleDays=UPSTREAM_STALE_DAYS) {
+  if (!upstream || !Number.isFinite(now) || !UPSTREAM_STALE_OPTIONS.includes(staleDays)) return 'unknown';
   if (upstream.archived === true) return 'archived';
   const upstreamPush = timestamp(upstream.pushedAt);
   if (upstreamPush === null || upstreamPush > now) return 'unknown';
-  return now - upstreamPush > UPSTREAM_STALE_DAYS * DAY_MS ? 'stale' : 'active';
+  return now - upstreamPush > staleDays * DAY_MS ? 'stale' : 'active';
 }
-function candidate(upstream,row,now) {
-  return ['archived','stale'].includes(revivalUpstream(upstream,now)) &&
-    row.isFork === true && row.archived === false && row.id !== upstream.id &&
+function recentFork(upstream,row,now) {
+  return row.isFork === true && row.archived === false && row.id !== upstream.id &&
     !sameRepository(row.ref,upstream.ref) &&
     (row.parent === null || directFork(upstream,row)) && pushSignal(row,now)==='recent';
 }
+function candidate(upstream,row,now,staleDays) {
+  return ['archived','stale'].includes(revivalUpstream(upstream,now,staleDays))&&recentFork(upstream,row,now);
+}
 // The client has already validated public identity, lineage, counts and refs.
+// Receipt admission is independent of the local upstream inactivity filter;
+// lowering or raising the filter never requires a new comparison.
 // Only the default-branch comparison qualifies; custom refs stay ordinary
 // comparisons. Keep the original export/subject-search receipt unchanged.
 export function revivalObservation(result) {
   const {upstream,fork,comparison,observedAt:at,refs}=result;
-  if (!directFork(upstream,fork) || !Number.isFinite(at) || !candidate(upstream,fork,at) ||
+  if (!directFork(upstream,fork) || !Number.isFinite(at) || !recentFork(upstream,fork,at) ||
       (refs && (refs.base.kind!=='default'||refs.head.kind!=='default'||
         refs.base.name!==upstream.defaultBranch||refs.head.name!==fork.defaultBranch)) ||
       !natural(comparison.ahead)||!natural(comparison.behind)||
@@ -518,20 +524,20 @@ export function revivalObservation(result) {
     ahead:comparison.ahead,behind:comparison.behind,loaded:comparison.commits.length,unknown,
     partial:comparison.commits.length!==comparison.ahead||unknown>0,latest});
 }
-export function revivalEvidence(upstream,row,now,observations) {
+export function revivalEvidence(upstream,row,now,observations,staleDays=UPSTREAM_STALE_DAYS) {
   const o=observations.get(row.id);
-  if(!candidate(upstream,row,now)||!o||!Number.isFinite(o.at)||o.at<now||
+  if(!candidate(upstream,row,now,staleDays)||!o||!Number.isFinite(o.at)||o.at<now||
      o.upstreamId!==upstream.id||o.upstreamName.toLowerCase()!==upstream.ref.fullName.toLowerCase()||
      o.baseBranch!==upstream.defaultBranch||o.forkId!==row.id||
      o.forkName.toLowerCase()!==row.ref.fullName.toLowerCase()||o.headBranch!==row.defaultBranch)return null;
   const recent=o.ahead>0&&o.latest!==null&&o.latest<=o.at&&o.at-o.latest<=RECENT_DAYS*DAY_MS;
   return {...o,recent};
 }
-export function revivalForks(upstream,rows,query,hideArchived,hideStale,now,observations,commitQuery,receipts,blocked=false) {
-  if(blocked||!['archived','stale'].includes(revivalUpstream(upstream,now)))return [];
+export function revivalForks(upstream,rows,query,hideArchived,hideStale,now,observations,commitQuery,receipts,blocked=false,staleDays=UPSTREAM_STALE_DAYS) {
+  if(blocked||!['archived','stale'].includes(revivalUpstream(upstream,now,staleDays)))return [];
   const visible=promisingForks(rows,query,'pushed',hideArchived,hideStale,now,observations,commitQuery)
-    .filter(row=>candidate(upstream,row,now));
-  const evidence=new Map(visible.map(row=>[row,revivalEvidence(upstream,row,now,receipts)]));
+    .filter(row=>candidate(upstream,row,now,staleDays));
+  const evidence=new Map(visible.map(row=>[row,revivalEvidence(upstream,row,now,receipts,staleDays)]));
   return visible.sort((a,b)=>Number(Boolean(evidence.get(b)?.recent))-Number(Boolean(evidence.get(a)?.recent))||
     timestamp(b.pushedAt)-timestamp(a.pushedAt)||nameCollator.compare(a.ref.fullName,b.ref.fullName));
 }
@@ -550,9 +556,9 @@ export function createForkProjection(){
   let previous=null,result=null;
   return (...args)=>{
     if(previous&&args.length===previous.length&&args.every((value,i)=>value===previous[i]))return result;
-    const [rows,targeted,query,sort,hideArchived,hideStale,now,observations,commitQuery,upstream,receipts,blocked]=args;
+    const [rows,targeted,query,sort,hideArchived,hideStale,now,observations,commitQuery,upstream,receipts,blocked,staleDays]=args;
     const available=targeted.length?mergeForks(rows,targeted).rows:rows;
-    result={available,rows:sort==='revival'?revivalForks(upstream,available,query,hideArchived,hideStale,now,observations,commitQuery,receipts,blocked):promisingForks(available,query,sort,hideArchived,hideStale,now,observations,commitQuery),
+    result={available,rows:sort==='revival'?revivalForks(upstream,available,query,hideArchived,hideStale,now,observations,commitQuery,receipts,blocked,staleDays):promisingForks(available,query,sort,hideArchived,hideStale,now,observations,commitQuery),
       summary:observationSummary(available,observations)};
     previous=args;
     return result;

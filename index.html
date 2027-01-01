@@ -78,6 +78,10 @@
             <label class="checkbox"><input type="checkbox" id="active-only"> Hide archived forks</label>
             <label class="checkbox"><input type="checkbox" id="hide-stale"> Hide known stale pushes</label>
           </div>
+          <div id="revival-threshold-field" class="field" hidden>
+            <label for="revival-threshold">Upstream inactivity (days)</label>
+            <select id="revival-threshold" disabled><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option></select>
+          </div>
           <p id="ranking-status" class="muted compact"></p>
           <div class="network-actions">
             <button id="network-search" type="button" class="secondary">Search more of network</button>
