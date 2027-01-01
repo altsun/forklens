@@ -233,9 +233,12 @@ def main():
             rows_before_main_skip = page.locator("#fork-list").inner_text()
             selection_before_main_skip = page.locator("#head-name").inner_text()
             calls_before_main_skip = len(calls)
+            page.evaluate("window.location.hash = '#compare-result'")
+            assert page.evaluate("window.location.hash") == "#compare-result"
             skip_link.focus()
             page.keyboard.press("Enter")
             expect(page.locator("#main")).to_be_focused()
+            assert page.evaluate("window.location.hash") == "#main"
             assert page.locator("#fork-list").inner_text() == rows_before_main_skip
             expect(page.locator("#head-name")).to_have_text(selection_before_main_skip)
             expect(page.locator("#compare-result")).to_be_visible()
