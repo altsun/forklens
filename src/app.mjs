@@ -1,6 +1,6 @@
 import { parseRepository, repositoryUrl, compareWebUrl, commitWebUrl, mergeForks,
   createForkProjection, activitySignal, comparisonObservation, observedComparison, RECENT_DAYS,
-  revivalUpstream, revivalObservation, revivalEvidence, UPSTREAM_STALE_DAYS,
+  revivalUpstream, revivalObservation, revivalEvidence, UPSTREAM_STALE_OPTIONS,
   isCurrent, MAX_PAGES, PAGE_SIZE, NETWORK_BATCH_PAGES, networkDecision, classifyForkLocator, sameForkIdentity, forkIdentityConflict, repositoryFromFragment, repositoryShareUrl, refChoice, pinnedWebUrl, comparisonExport, MAX_COMPARE_PAGES, DataError, auditHandoffEligible, buildAuditHandoff } from './core.mjs';
 import { createGitHubClient, LineageConflictError, rateDecision } from './github.mjs';
 
@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const els = Object.fromEntries([
   'repo-form','repository','search','example','share','share-output','share-url','share-status','search-status','search-error','workspace',
   'repo-link','repo-description','upstream-stars','upstream-forks','upstream-branch','loaded-count',
-  'filter','sort','active-only','hide-stale','commit-filter','reset-filters','observed-status','ranking-status','fork-status','fork-error','fork-list','fork-empty','load-more',
+  'filter','sort','revival-threshold','revival-threshold-field','active-only','hide-stale','commit-filter','reset-filters','observed-status','ranking-status','fork-status','fork-error','fork-list','fork-empty','load-more',
   'page-status','result-prev','result-next','result-status','network-search','network-stop','network-status','owner-lookup','owner-status','locator-link','compare-panel','compare-placeholder','compare-status','compare-error',
   'compare-result','compare-cancel','base-name','base-branch','head-name','head-branch','compare-state','ahead','behind',
   'compare-link','commits-count','commit-list','rate-status','base-kind','head-kind','base-ref','head-ref',
@@ -142,8 +142,14 @@ function renderRepo() {
 function renderForks() {
   const focused = document.activeElement;
   const focusKey = focused instanceof HTMLElement ? focused.dataset.forkKey : null;
+  const revival=els.sort.value==='revival';
+  // Only exact values emitted by the fixed native select are accepted.
+  const staleDays=UPSTREAM_STALE_OPTIONS.find(days=>String(days)===els['revival-threshold'].value);
+  const threshold=staleDays??null;
+  els['revival-threshold-field'].hidden=!revival;
+  els['revival-threshold'].disabled=!revival;
   const {available,rows,summary}=projectForks(state.rows,state.targeted,els.filter.value,els.sort.value,
-    els['active-only'].checked,els['hide-stale'].checked,state.observedAt,state.observations,els['commit-filter'].value,state.upstream,state.revivalReceipts,state.identityBlocked);
+    els['active-only'].checked,els['hide-stale'].checked,state.observedAt,state.observations,els['commit-filter'].value,state.upstream,state.revivalReceipts,state.identityBlocked,threshold);
   const lastPage=Math.max(0,Math.ceil(rows.length/RESULT_PAGE_SIZE)-1);
   state.resultPage=Math.min(state.resultPage,lastPage);
   const first=state.resultPage*RESULT_PAGE_SIZE;
@@ -154,11 +160,10 @@ function renderForks() {
 
   text(els['observed-status'], summary.compared + ' of ' + available.length + (state.targeted.length?' listed forks compared':' loaded forks compared') + ' · ' +
     summary.subjects + ' available observed first-page subjects · first 20 / 300 chars each max; no uninspected history searched.');
-  const revival=els.sort.value==='revival';
-  const upstreamSignal=revivalUpstream(state.upstream,state.observedAt);
-  text(els['ranking-status'], revival ?
+  const upstreamSignal=revivalUpstream(state.upstream,state.observedAt,threshold);
+  text(els['ranking-status'], revival && threshold===null ? 'Choose a supported upstream inactivity period (30, 60, 90, 180 or 365 days).' : revival ?
     'Revival Finder · upstream: '+({archived:'archived',stale:'stale push',active:'active push',unknown:'push unknown'}[upstreamSignal])+
-    '. Candidates: archived or over '+UPSTREAM_STALE_DAYS+' days without a known push upstream; non-archived forks pushed within '+RECENT_DAYS+
+    '. Candidates: archived or over '+threshold+' days without a known push upstream; non-archived forks pushed within '+RECENT_DAYS+
     ' days. Recent observed unique commits first, then latest push and name; no star minimum. Compare explicitly for evidence, not proof of maintenance.' : els.sort.value === 'promising' ?
     'Rank: recent, stale, unknown, archived; then most stars, then name. Recent = pushed within ' + RECENT_DAYS + ' days at exploration.' :
     'Rank: selected field; ties by name. Activity uses ' + RECENT_DAYS + ' days at exploration. Unknown is not stale.');
@@ -187,7 +192,7 @@ function renderForks() {
       'Observed +' + numbers.format(observed.ahead) + ' / −' + numbers.format(observed.behind) + ' · ' +
       observed.baseBranch + ' → ' + observed.headBranch + ' · ' + new Date(observed.at).toISOString().slice(0,16).replace('T',' ') + ' UTC' : 'Not compared', 'observation'));
     if(revival){
-      const receipt=revivalEvidence(state.upstream,row,state.observedAt,state.revivalReceipts);
+      const receipt=revivalEvidence(state.upstream,row,state.observedAt,state.revivalReceipts,threshold);
       const reason='Candidate: upstream '+(upstreamSignal==='archived'?'archived':'stale push')+' · recent fork push (not maintenance). ';
       const evidence=receipt ?
         (receipt.recent?'Recent unique commit observed; continuation signal only. ':receipt.ahead===0?'No unique commits in observed comparison. ':'No recent unique commit observed; continuation not confirmed. ')+
@@ -213,7 +218,7 @@ function renderForks() {
     replacement?.focus({ preventScroll:true });
   }
   els['fork-empty'].hidden = rows.length > 0 || state.loading;
-  text(els['fork-empty'], revival && !['archived','stale'].includes(upstreamSignal) ? 'Revival Finder needs an archived upstream or a known push older than '+UPSTREAM_STALE_DAYS+' days. Unknown/future is not stale.' : available.length ? (els['commit-filter'].value.trim() ?
+  text(els['fork-empty'], revival && threshold===null ? 'Choose a supported upstream inactivity period.' : revival && !['archived','stale'].includes(upstreamSignal) ? 'Revival Finder needs an archived upstream or a known push older than '+threshold+' days. Unknown/future is not stale.' : available.length ? (els['commit-filter'].value.trim() ?
     'No observed commit subjects match these filters. Uncompared or unreturned history was not searched.' :
     (state.nextPage !== null || state.capped ? 'No matches in the loaded pages. Search more of network or find an exact owner.' : 'No listed forks match these filters.')) : 'No public forks appear in the loaded pages.');
   els['load-more'].hidden = state.nextPage === null;
@@ -699,6 +704,7 @@ els['reset-filters'].addEventListener('click',()=>{
   applyMetadataFilter();
 });
 els.sort.addEventListener('change',()=>{state.resultPage=0;renderForks();});
+els['revival-threshold'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['active-only'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['hide-stale'].addEventListener('change',()=>{state.resultPage=0;renderForks();});
 els['commit-filter'].addEventListener('input',()=>{state.resultPage=0;renderForks();});

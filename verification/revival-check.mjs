@@ -24,13 +24,13 @@ const compare=(api,u,r,dates,ahead=dates.length,behind=0,extra={})=>{
   return {upstream:u,fork:r,comparison:c,observedAt:now,refs:null,...extra};
 };
 const empty=new Map();
-const filter=(api,u,rows,receipts=empty,blocked=false)=>api.revivalForks(u,rows,'',false,false,now,empty,'',receipts,blocked);
+const filter=(api,u,rows,receipts=empty,blocked=false)=>api.revivalForks(u,rows,'',false,false,now,empty,'',receipts,blocked,180);
 function verify(api){
   let misses=0,fp=0,fn=0,worlds=0,positives=0;
   const check=(got,want)=>{worlds++;if(got!==want){misses++;if(typeof want==='boolean'){if(got)fp++;else fn++;}}if(want===true)positives++;};
   for(const [ua,ud,status,eligible] of ups){
     const u=upstream(api,ua,ud);
-    check(api.revivalUpstream(u,now),status);
+    check(api.revivalUpstream(u,now,180),status);
     for(const [fa,fd,recent] of pushes){
       const r=row(api,2,fa,fd);
       for(const blocked of [false,true])check(filter(api,u,[r],empty,blocked).length===1,eligible&&recent&&!blocked);
@@ -81,12 +81,12 @@ assert.equal(result.misses,0);
 assert.ok(result.positives>0);
 const source=await readFile(new URL('../src/core.mjs',import.meta.url),'utf8');
 const mutants=[
-  ["now - upstreamPush > UPSTREAM_STALE_DAYS","now - upstreamPush >= UPSTREAM_STALE_DAYS"],
+  ["now - upstreamPush > staleDays","now - upstreamPush >= staleDays"],
   ["upstreamPush === null || upstreamPush > now","upstreamPush === null"],
   ["row.archived === false && row.id","row.id"],
   ["(row.parent === null || directFork(upstream,row))","true"],
   ["row.isFork === true && row.archived","row.archived"],
-  ["|| !candidate(upstream,fork,at)",""],
+  ["|| !recentFork(upstream,fork,at)",""],
   ["refs.base.kind!=='default'||",""],
   ["date===null||date>at","date===null"],
   ["comparison.commits.length!==comparison.ahead||unknown>0","comparison.commits.length!==comparison.ahead"],

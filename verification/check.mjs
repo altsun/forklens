@@ -228,3 +228,5 @@ await import('./rate-check.mjs');
 await import("./handoff-check.mjs");
 
 await import('./revival-check.mjs');
+
+await import('./revival-threshold-check.mjs');
