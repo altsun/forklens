@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "repository": "altsun/forklens",
+  "required_jobs": [
+    {
+      "workflow_path": ".github/workflows/ci.yml",
+      "name": "offline"
+    }
+  ],
+  "test_commands": [
+    "npm test",
+    "npm run verify"
+  ],
+  "coverage": null,
+  "notes": "Existing Tests workflow and offline commands only. No new test, release, deployment, scanner, or branch-cleanup authority; Pages remains manual."
+}
