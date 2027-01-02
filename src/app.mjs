@@ -97,7 +97,7 @@ async function shareRepository() {
 }
 function prefillFragment() {
   clearShare();
-  if (!location.hash) return;
+  if (!location.hash || location.hash === '#main') return;
   const ref = repositoryFromFragment(location.hash);
   if (!ref) {
     text(els['share-status'], 'This share link is invalid. Enter a valid public repository.');
